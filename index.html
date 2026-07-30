@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>买东西 - Cartes flash</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .title {
+            text-align: center;
+            color: #2d3748;
+            margin: 30px 0;
+            font-size: 32px;
+            font-weight: 600;
+        }
+        .control-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .control-btn {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 8px;
+            background-color: #38b2ac;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+        .control-btn:hover {
+            background-color: #319795;
+        }
+        .count-display {
+            font-size: 18px;
+            color: #2d3748;
+            margin-bottom: 30px;
+            padding: 10px 20px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .cards-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 25px;
+            width: 100%;
+            max-width: 1200px;
+            margin-bottom: 40px;
+        }
+        .card-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        .card {
+            perspective: 1500px;
+            width: 100%;
+            height: 160px;
+            cursor: pointer;
+            opacity: 1;
+            transition: all 0.5s ease;
+        }
+        .card.remembered {
+            opacity: 0.5;
+            filter: grayscale(70%);
+            cursor: not-allowed;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            border-radius: 12px;
+        }
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            text-align: center;
+        }
+        .card-front {
+            background-color: #4299e1;
+            color: white;
+        }
+        .card-back {
+            background-color: white;
+            color: #333;
+            transform: rotateY(180deg);
+            border: 2px solid #eee;
+        }
+        .hanzi {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            white-space: normal;
+            line-height: 1.2;
+        }
+        .pinyin {
+            font-size: 16px;
+            color: #4a5568;
+            margin-bottom: 6px;
+        }
+        .french {
+            font-size: 14px;
+            color: #2d3748;
+            font-style: italic;
+        }
+        .remember-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            background-color: #48bb78;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100px;
+        }
+        .remember-btn.remembered {
+            background-color: #718096;
+            cursor: not-allowed;
+        }
+        .pagination {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .page-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            background-color: #4299e1;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .page-btn:disabled {
+            background-color: #cbd5e0;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <h1 class="title">买东西</h1>
+
+    <div class="control-group">
+        <button class="control-btn" id="flipAllBtn">全部翻面</button>
+        <button class="control-btn" id="shuffleBtn">打乱顺序</button>
+        <button class="control-btn" id="resetAllBtn">全部重置</button>
+    </div>
+
+    <div class="count-display">
+        已记住：<span id="rememberedCount">0</span> / <span id="totalCount">0</span> 个生词
+    </div>
+
+    <div class="cards-container" id="cardsContainer"></div>
+
+    <div class="pagination">
+        <button class="page-btn" id="prevPageBtn" disabled>上一页</button>
+        <button class="page-btn" id="nextPageBtn">下一页</button>
+    </div>
+
+    <script>
+        const vocabData = [
+            { hanzi: "这", pinyin: "zhè", french: "ce/cet/cette" },
+            { hanzi: "那", pinyin: "nà", french: "celui-là/celle-là" },
+            { hanzi: "钱", pinyin: "qián", french: "argent" },
+            { hanzi: "元", pinyin: "yuán", french: "yuan" },
+            { hanzi: "块", pinyin: "kuài", french: "yuan [oral]" },
+            { hanzi: "角", pinyin: "jiǎo", french: "jiao" },
+            { hanzi: "杯子", pinyin: "bēizi", french: "verre" },
+            { hanzi: "美元", pinyin: "měiyuán", french: "dollar américain" },
+            { hanzi: "欧元", pinyin: "ōuyuán", french: "euro" },
+            { hanzi: "西瓜", pinyin: "xīguā", french: "pastèque" },
+            { hanzi: "苹果", pinyin: "píngguǒ", french: "pomme" },
+            { hanzi: "斤", pinyin: "jīn", french: "jin (500g)" },
+            { hanzi: "卖", pinyin: "mài", french: "vendre" },
+            { hanzi: "一共", pinyin: "yígòng", french: "au total" },
+            { hanzi: "要", pinyin: "yào", french: "vouloir" },
+            { hanzi: "鞋子", pinyin: "xiézi", french: "chaussures" },
+            { hanzi: "码", pinyin: "mǎ", french: "pointure" },
+            { hanzi: "其它", pinyin: "qítā", french: "autre" },
+            { hanzi: "颜色", pinyin: "yánsè", french: "couleur" },
+            { hanzi: "粉色", pinyin: "fěnsè", french: "rose" },
+            { hanzi: "白色", pinyin: "báisè", french: "blanc" },
+            { hanzi: "试", pinyin: "shì", french: "essayer" },
+            { hanzi: "稍等", pinyin: "shāoděng", french: "attendez un moment" },
+            { hanzi: "拿", pinyin: "ná", french: "prendre" },
+            { hanzi: "过来", pinyin: "guòlái", french: "venir" },
+            { hanzi: "合脚", pinyin: "héjiǎo", french: "aller bien aux pieds" },
+            { hanzi: "挤脚", pinyin: "jǐjiǎo", french: "serrer les pieds" },
+            { hanzi: "要不", pinyin: "yàobù", french: "sinon" },
+            { hanzi: "马上", pinyin: "mǎshàng", french: "tout de suite" },
+            { hanzi: "感觉", pinyin: "gǎnjué", french: "sentir" },
+            { hanzi: "挺", pinyin: "tǐng", french: "assez" },
+            { hanzi: "包", pinyin: "bāo", french: "sac" },
+            { hanzi: "银行卡", pinyin: "yínhángkǎ", french: "carte bancaire" },
+            { hanzi: "支付", pinyin: "zhīfù", french: "payer" },
+            { hanzi: "输入", pinyin: "shūrù", french: "saisir" },
+            { hanzi: "密码", pinyin: "mìmǎ", french: "mot de passe" },
+            { hanzi: "按", pinyin: "àn", french: "appuyer sur" },
+            { hanzi: "光临", pinyin: "guānglín", french: "bienvenue" }
+        ];
+
+        const PAGE_SIZE = 30;
+        let currentPage = 1;
+        let shuffledData = [...vocabData];
+        let rememberedSet = new Set();
+
+        const cardsContainer = document.getElementById('cardsContainer');
+        const flipAllBtn = document.getElementById('flipAllBtn');
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const resetAllBtn = document.getElementById('resetAllBtn');
+        const prevPageBtn = document.getElementById('prevPageBtn');
+        const nextPageBtn = document.getElementById('nextPageBtn');
+        const rememberedCountElem = document.getElementById('rememberedCount');
+        const totalCountElem = document.getElementById('totalCount');
+
+        totalCountElem.textContent = vocabData.length;
+
+        function createCard(vocab, index) {
+            const isRemembered = rememberedSet.has(index) ? 'remembered' : '';
+            return `
+                <div class="card-wrapper">
+                    <div class="card ${isRemembered}" data-index="${index}">
+                        <div class="card-inner">
+                            <div class="card-front">
+                                <div class="hanzi">${vocab.hanzi}</div>
+                            </div>
+                            <div class="card-back">
+                                <div class="pinyin">${vocab.pinyin}</div>
+                                <div class="french">${vocab.french}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="remember-btn ${isRemembered}" data-index="${index}">记住了</button>
+                </div>
+            `;
+        }
+
+        function renderCards() {
+            const start = (currentPage - 1) * PAGE_SIZE;
+            const end = Math.min(start + PAGE_SIZE, shuffledData.length);
+            const pageList = shuffledData.slice(start, end);
+            cardsContainer.innerHTML = "";
+            pageList.forEach((item, i)=>{
+                const idx = start + i;
+                cardsContainer.innerHTML += createCard(item, idx);
+            });
+            bindEvents();
+            prevPageBtn.disabled = currentPage <= 1;
+            nextPageBtn.disabled = end >= shuffledData.length;
+        }
+
+        function bindEvents(){
+            document.querySelectorAll('.card').forEach(card=>{
+                card.onclick = function(){
+                    if(!this.classList.contains('remembered')){
+                        this.classList.toggle('flipped');
+                    }
+                }
+            })
+            document.querySelectorAll('.remember-btn').forEach(btn=>{
+                btn.onclick = function(e){
+                    e.stopPropagation();
+                    const idx = Number(this.dataset.index);
+                    if(rememberedSet.has(idx)) return;
+                    rememberedSet.add(idx);
+                    this.classList.add('remembered');
+                    this.parentElement.querySelector('.card').classList.add('remembered');
+                    rememberedCountElem.textContent = rememberedSet.size;
+                }
+            })
+        }
+
+        flipAllBtn.onclick = function(){
+            document.querySelectorAll('.card:not(.remembered)').forEach(c=>c.classList.toggle('flipped'));
+        }
+
+        shuffleBtn.onclick = function(){
+            for(let i=shuffledData.length-1;i>0;i--){
+                const r = Math.floor(Math.random()*(i+1));
+                [shuffledData[i],shuffledData[r]] = [shuffledData[r],shuffledData[i]];
+            }
+            currentPage=1;
+            renderCards();
+        }
+
+        resetAllBtn.onclick = function(){
+            rememberedSet.clear();
+            rememberedCountElem.textContent = 0;
+            renderCards();
+        }
+
+        prevPageBtn.onclick = function(){
+            if(currentPage>1){currentPage--;renderCards();}
+        }
+        nextPageBtn.onclick = function(){
+            const max = Math.ceil(shuffledData.length / PAGE_SIZE);
+            if(currentPage<max){currentPage++;renderCards();}
+        }
+
+        renderCards();
+    </script>
+</body>
+</html>
